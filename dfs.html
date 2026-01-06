@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>DFS Traversal – Tree Structure</title>
+
+<style>
+:root{
+  --main-gradient: linear-gradient(135deg,#7b2cbf,#5a9cff);
+  --glow:#4cc9f0;
+}
+
+body{
+  margin:0;
+  font-family:Segoe UI,sans-serif;
+  background:radial-gradient(circle at center, #3b1d5f, #120021 70%);
+  color:white;
+}
+
+h1{
+  text-align:center;
+  margin:15px;
+  font-size:2.6rem;
+  background:var(--main-gradient);
+  -webkit-background-clip:text;
+  -webkit-text-fill-color:transparent;
+}
+
+/* ===== Layout ===== */
+.main{
+  display:grid;
+  grid-template-columns:1fr 340px;
+  gap:20px;
+  padding:20px;
+}
+
+/* ===== Graph ===== */
+.graph-area{
+  position:relative;
+  height:480px;
+}
+
+svg{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  z-index:1;
+}
+
+/* ===== Nodes ===== */
+.node{
+  position:absolute;
+  width:70px;
+  height:70px;
+  border-radius:50%;
+  background:radial-gradient(circle,#5a9cff,#240046);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-weight:bold;
+  box-shadow:0 0 20px #5a9cff;
+  z-index:2;
+  transition:.3s;
+}
+
+.node.visited{
+  background:radial-gradient(circle,#4cc9f0,#240046);
+}
+
+.node.current{
+  background:radial-gradient(circle,#f72585,#240046);
+  animation:pulse 1.2s infinite;
+}
+
+@keyframes pulse{
+  0%{transform:scale(1)}
+  50%{transform:scale(1.15)}
+  100%{transform:scale(1)}
+}
+
+/* ===== Navigation ===== */
+.nav{
+  text-align:center;
+  margin-top:2px;
+}
+
+.tri{
+  display:inline-block;
+  cursor:pointer;
+  margin:0 18px;
+  filter:drop-shadow(0 0 8px var(--glow));
+}
+
+.left{
+  width:0;height:0;
+  border-top:14px solid transparent;
+  border-bottom:14px solid transparent;
+  border-right:22px solid var(--glow);
+}
+
+.right{
+  width:0;height:0;
+  border-top:14px solid transparent;
+  border-bottom:14px solid transparent;
+  border-left:22px solid var(--glow);
+}
+
+/* ===== Side Panel ===== */
+.panel{
+  background:rgba(255,255,255,.15);
+  border-radius:16px;
+  padding:15px;
+}
+
+input,button{
+  width:90%;
+  margin:6px auto;
+  padding:8px;
+  border:none;
+  border-radius:8px;
+  display:block;
+}
+
+button{
+  background:var(--main-gradient);
+  color:white;
+  font-weight:bold;
+  cursor:pointer;
+}
+
+/* ===== Toggle ===== */
+.toggle{
+  display:flex;
+  gap:10px;
+}
+
+.toggle button{
+  flex:1;
+  opacity:.6;
+}
+
+.toggle button.active{
+  opacity:1;
+  box-shadow:0 0 10px white;
+}
+
+/* ===== Info Boxes ===== */
+.box{
+  margin-top:10px;
+  padding:10px;
+  border-radius:10px;
+  background:rgba(255,255,255,.2);
+}
+
+/* ===== Stack (VERTICAL) ===== */
+.stack span{
+  display:block;
+  margin:5px auto;
+  padding:6px 12px;
+  background:#4361ee;
+  border-radius:8px;
+  font-weight:bold;
+  width:max-content;
+  animation:pop .3s;
+}
+
+/* ===== Result (ARRAY / HORIZONTAL) ===== */
+.result span{
+  display:inline-block;
+  margin:4px;
+  padding:6px 12px;
+  background:#3a86ff;
+  border-radius:8px;
+  font-weight:bold;
+  animation:pop .3s;
+}
+
+@keyframes pop{
+  from{transform:scale(0)}
+  to{transform:scale(1)}
+}
+</style>
+</head>
+
+<body>
+
+<h1>DFS Traversal</h1>
+
+<div class="main">
+
+<!-- LEFT -->
+<div>
+  <div class="graph-area" id="graphArea">
+    <svg id="edgeSVG">
+      <defs>
+        <marker id="arrow" markerWidth="8" markerHeight="8"
+          refX="18" refY="3" orient="auto">
+          <path d="M0,0 L0,6 L8,3 z" fill="#4cc9f0"/>
+        </marker>
+      </defs>
+    </svg>
+  </div>
+
+  <div class="nav">
+    <div class="tri left" onclick="prevStep()"></div>
+    <div class="tri right" onclick="nextStep()"></div>
+  </div>
+</div>
+
+<!-- RIGHT -->
+<div class="panel">
+
+  <div class="toggle">
+    <button id="undirectedBtn" class="active" onclick="setType(false)">Undirected</button>
+    <button id="directedBtn" onclick="setType(true)">Directed</button>
+  </div>
+
+  <input id="edgesInput" placeholder="Edges (A-B,A-C,B-D)">
+  <input id="startInput" placeholder="Start Node (A)">
+  <button onclick="buildTree()">Build Tree</button>
+
+  <div class="box"><b>Stack (Top → Bottom)</b><div class="stack" id="stackBox"></div></div>
+  <div class="box"><b>Visited</b><div id="visitedBox"></div></div>
+  <div class="box"><b>Result </b><div class="result" id="resultBox"></div></div>
+
+  <div class="box">
+    <b>Time Complexity</b>
+    <div id="timeBox"></div>
+    <b>Space Complexity</b>
+    <div id="spaceBox"></div>
+  </div>
+
+  <div id="explain"></div>
+</div>
+
+</div>
+
+<script>
+let adj={},steps=[],stepIndex=-1,pos={},directed=false;
+let V=0,E=0;
+
+function setType(v){
+  directed=v;
+  undirectedBtn.classList.toggle("active",!v);
+  directedBtn.classList.toggle("active",v);
+}
+
+function buildTree(){
+  adj={};pos={};
+  const edges=edgesInput.value.split(",");
+  const nodes=new Set();
+
+  edges.forEach(e=>{
+    let [u,v]=e.split("-");
+    nodes.add(u);nodes.add(v);
+    adj[u]??=[];adj[v]??=[];
+    adj[u].push(v);
+    if(!directed) adj[v].push(u);
+  });
+
+  V=nodes.size;E=edges.length;
+  timeBox.innerText=O(V + E) = O(${V} + ${E});
+  spaceBox.innerText=O(V) = O(${V});
+
+  layoutTree(startInput.value);
+  drawEdges(edges);
+  dfs(startInput.value);
+  stepIndex=-1;
+}
+
+function layoutTree(root){
+  graphArea.querySelectorAll(".node").forEach(n=>n.remove());
+  let level={},q=[root];level[root]=0;
+
+  while(q.length){
+    let u=q.shift();
+    for(let v of adj[u]||[]){
+      if(level[v]==undefined){
+        level[v]=level[u]+1;
+        q.push(v);
+      }
+    }
+  }
+
+  let levels={},w=graphArea.clientWidth,h=90;
+  Object.keys(level).forEach(n=>{
+    levels[level[n]]??=[];
+    levels[level[n]].push(n);
+  });
+
+  Object.keys(levels).forEach(l=>{
+    let arr=levels[l],gap=w/(arr.length+1);
+    arr.forEach((n,i)=>{
+      let x=gap*(i+1),y=50+l*h;
+      pos[n]={x,y};
+      let d=document.createElement("div");
+      d.className="node";d.id="node_"+n;
+      d.style.left=x-35+"px";
+      d.style.top=y-35+"px";
+      d.innerText=n;
+      graphArea.appendChild(d);
+    });
+  });
+}
+
+function drawEdges(edges){
+  edgeSVG.innerHTML=edgeSVG.innerHTML;
+  edges.forEach(e=>{
+    let[u,v]=e.split("-");
+    if(!pos[u]||!pos[v])return;
+    let l=document.createElementNS("http://www.w3.org/2000/svg","line");
+    l.setAttribute("x1",pos[u].x);
+    l.setAttribute("y1",pos[u].y);
+    l.setAttribute("x2",pos[v].x);
+    l.setAttribute("y2",pos[v].y);
+    l.setAttribute("stroke","#4cc9f0");
+    l.setAttribute("stroke-width","2.5");
+    if(directed) l.setAttribute("marker-end","url(#arrow)");
+    edgeSVG.appendChild(l);
+  });
+}
+
+/* ===== DFS ===== */
+function dfs(start){
+  steps=[];
+  let visited={},stack=[start],res=[];
+  steps.push(state(stack,visited,res,null,Push ${start} to stack));
+
+  while(stack.length){
+    let u=stack.pop();
+    if(visited[u])continue;
+
+    visited[u]=true;
+    res.push(u);
+    steps.push(state(stack,visited,res,u,Visit ${u} and add to result));
+
+    let nbrs=(adj[u]||[]).slice().reverse();
+    for(let v of nbrs){
+      if(!visited[v]){
+        stack.push(v);
+        steps.push(state(stack,visited,res,v,Push ${v} to stack));
+      }
+    }
+  }
+}
+
+function state(s,v,r,c,e){return{s:[...s],v:{...v},r:[...r],c,e};}
+
+function apply(){
+  document.querySelectorAll(".node").forEach(n=>n.classList.remove("visited","current"));
+  let s=steps[stepIndex];
+  Object.keys(s.v).forEach(n=>node(n,"visited"));
+  if(s.c) node(s.c,"current");
+
+  stackBox.innerHTML="";
+  [...s.s].reverse().forEach(x=>stackBox.innerHTML+=<span>${x}</span>);
+  visitedBox.innerText=Object.keys(s.v).join(", ");
+  resultBox.innerHTML=s.r.map(x=><span>${x}</span>).join("");
+  explain.innerText=s.e;
+}
+
+function node(n,c){document.getElementById("node_"+n)?.classList.add(c);}
+function nextStep(){if(stepIndex<steps.length-1){stepIndex++;apply();}}
+function prevStep(){if(stepIndex>0){stepIndex--;apply();}}
+</script>
+
+</body>
+</html>
